@@ -65,6 +65,68 @@ export function PlanetOrb2D({
   const secondary = body.secondaryColor ?? body.color;
   const accent = body.accentColor ?? '#ffffff';
 
+  // Swirling spiral galaxy icon for Milky Way & Andromeda
+  if (body.category === 'galaxy') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 100 100"
+        className={className}
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={accent} stopOpacity="1" />
+            <stop offset="32%" stopColor={body.color} stopOpacity="0.88" />
+            <stop offset="72%" stopColor={secondary} stopOpacity="0.42" />
+            <stop offset="100%" stopColor={secondary} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="46" fill={`url(#${glowId})`} />
+        <g transform="rotate(-24 50 50)">
+          <path
+            d="M 50 50 C 66 36, 84 40, 86 54"
+            fill="none"
+            stroke={body.color}
+            strokeWidth="6"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+          <path
+            d="M 50 50 C 34 64, 16 60, 14 46"
+            fill="none"
+            stroke={secondary}
+            strokeWidth="6"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+          <path
+            d="M 50 50 C 42 30, 56 18, 72 24"
+            fill="none"
+            stroke={accent}
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity="0.8"
+          />
+          <path
+            d="M 50 50 C 58 70, 44 82, 28 76"
+            fill="none"
+            stroke={accent}
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity="0.8"
+          />
+        </g>
+        <circle cx="50" cy="50" r="10" fill="#fffdf5" opacity="0.96" />
+        <circle cx="24" cy="30" r="2.2" fill="#fff" opacity="0.9" />
+        <circle cx="78" cy="72" r="2.2" fill="#fff" opacity="0.9" />
+        <circle cx="74" cy="28" r="1.6" fill={accent} opacity="0.9" />
+        <circle cx="26" cy="70" r="1.6" fill={accent} opacity="0.9" />
+      </svg>
+    );
+  }
+
   return (
     <svg
       width={size}

@@ -27,7 +27,7 @@ export function AudioController() {
       onClick={handleToggle}
       aria-label={isMuted ? 'Turn sound on' : 'Mute sound'}
       aria-pressed={!isMuted}
-      className={`flex min-h-[48px] min-w-[48px] sm:min-h-[56px] sm:min-w-[56px] items-center justify-center rounded-full border backdrop-blur-md transition-all active:scale-95 ${
+      className={`landscape-icon-btn flex min-h-[48px] min-w-[48px] sm:min-h-[56px] sm:min-w-[56px] items-center justify-center rounded-full border backdrop-blur-md transition-all active:scale-95 ${
         isMuted
           ? 'bg-rose-500/85 border-rose-200/50 text-white shadow-lg'
           : `${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`

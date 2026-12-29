@@ -83,7 +83,7 @@ export function GalaxyMap2D() {
               setPassportOpen(true);
             }}
             aria-label="Open sticker passport"
-            className={`flex min-h-[48px] items-center gap-2 rounded-full border pl-2 pr-3.5 text-sm font-bold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:gap-2.5 sm:pl-2.5 sm:pr-5 sm:text-base ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
+            className={`landscape-btn flex min-h-[48px] items-center gap-2 rounded-full border pl-2 pr-3.5 text-sm font-bold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:gap-2.5 sm:pl-2.5 sm:pr-5 sm:text-base ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
           >
             <SpaceAvatar avatar={avatar} headOnly size={30} />
             <BookOpen className={`hidden h-4 w-4 sm:block ${cfg.ui.accentText}`} strokeWidth={2.5} />
@@ -131,7 +131,7 @@ export function GalaxyMap2D() {
               />
             </svg>
 
-            <div className="relative mx-auto flex min-w-max items-center justify-around gap-3 py-8 sm:gap-5 lg:w-full lg:min-w-0 lg:gap-2">
+            <div className="relative mx-auto flex min-w-max items-center justify-around gap-3 py-8 sm:gap-5 lg:w-full lg:min-w-0 lg:gap-2 [@media(max-height:480px)]:pt-14 [@media(max-height:480px)]:pb-3">
               {MAIN_TOUR_IDS.map((id, idx) => {
                 const body = CELESTIAL_BODIES[id];
                 const isVisited = visitedIds.includes(id);
@@ -161,7 +161,7 @@ export function GalaxyMap2D() {
                           repeat: Infinity,
                           ease: 'easeInOut',
                         }}
-                        className="pointer-events-none absolute -top-12 z-20 flex flex-col items-center gap-0.5"
+                        className="pointer-events-none absolute -top-12 z-20 flex flex-col items-center gap-0.5 [@media(max-height:480px)]:-top-9"
                         aria-hidden="true"
                       >
                         <span
@@ -222,7 +222,7 @@ export function GalaxyMap2D() {
         )}
       </main>
 
-      {/* Bottom Bar: Orbit/Line Toggle + Dwarf Planets Drawer Toggle */}
+      {/* Bottom Bar: Orbit/Line Toggle + Dwarf Planets & Galaxies Drawer Toggle */}
       <footer className="flex w-full items-center justify-center gap-2.5 pb-0.5">
         <button
           type="button"
@@ -232,7 +232,7 @@ export function GalaxyMap2D() {
             setMapViewMode(mapViewMode === 'line' ? 'orbits' : 'line');
           }}
           aria-pressed={mapViewMode === 'orbits'}
-          className={`flex min-h-[52px] items-center gap-2 rounded-full border px-4 text-sm font-extrabold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:px-5 sm:text-base ${
+          className={`landscape-btn flex min-h-[52px] items-center gap-2 rounded-full border px-4 text-sm font-extrabold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:px-5 sm:text-base ${
             mapViewMode === 'orbits'
               ? `${cfg.ui.chipActiveBg} ${cfg.ui.chipActiveText} border-white/80`
               : `${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`
@@ -259,9 +259,9 @@ export function GalaxyMap2D() {
             setDwarfDrawerOpen(!isDwarfDrawerOpen);
           }}
           aria-expanded={isDwarfDrawerOpen}
-          className={`flex min-h-[52px] items-center gap-2 rounded-full border px-5 text-sm font-extrabold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:px-6 sm:text-lg ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
+          className={`landscape-btn flex min-h-[52px] items-center gap-2 rounded-full border px-5 text-sm font-extrabold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:px-6 sm:text-base ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
         >
-          <span>🪐 Dwarf Planets</span>
+          <span>🌌 Galaxies &amp; Dwarfs</span>
           <ChevronUp
             className={`h-5 w-5 transition-transform duration-300 ${
               isDwarfDrawerOpen ? 'rotate-180' : ''

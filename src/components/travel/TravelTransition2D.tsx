@@ -158,13 +158,13 @@ export function TravelTransition2D() {
   const announcedTripRef = useRef<string | null>(null);
   const arenaRef = useRef<HTMLDivElement>(null);
 
-  // One-time voice announcement per trip
+  // Stop any prior planet voice cleanly and play just the gentle rocket whoosh SFX (no travel voice!)
   useEffect(() => {
     const tripKey = `${origin.id}->${target.id}`;
     if (announcedTripRef.current !== tripKey) {
       announcedTripRef.current = tripKey;
-      playWhoosh();
       speakTravel(target, plan.isLongTrip);
+      playWhoosh();
     }
   }, [origin.id, target, plan.isLongTrip, playWhoosh, speakTravel]);
 
@@ -388,10 +388,10 @@ export function TravelTransition2D() {
           animate={{ y: 0, opacity: 1 }}
           className="pointer-events-none absolute top-1 z-20 px-2 text-center sm:top-2"
         >
-          <h1 className="text-2xl font-extrabold text-white drop-shadow-lg sm:text-4xl">
+          <h1 className="text-2xl font-extrabold text-white drop-shadow-lg sm:text-4xl [@media(max-height:480px)]:text-xl">
             {isTutorialActive ? activeTutorialStar.label : `Zooming to ${target.name}!`}
           </h1>
-          <p className={`text-xs font-bold sm:text-base ${cfg.ui.accentText}`}>
+          <p className={`text-xs font-bold sm:text-base [@media(max-height:480px)]:hidden ${cfg.ui.accentText}`}>
             {isTutorialActive
               ? 'Watch the pulsing star and tap it!'
               : 'Tap stars ⭐ • Bonk rocks 🪨 • Tap space to steer!'}

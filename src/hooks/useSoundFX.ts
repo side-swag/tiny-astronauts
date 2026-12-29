@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useAppStore } from '../store/useAppStore';
+import { unlockNarratorAudio } from './useNarrator';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -202,6 +203,7 @@ export function playToneClick(): void {
 
 export function unlockAudio(): void {
   getAudioContext();
+  unlockNarratorAudio();
 }
 
 export function useSoundFX() {

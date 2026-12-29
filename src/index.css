@@ -46,6 +46,31 @@
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
+/* Compact vertical ergonomics for ANY mobile phone rotated to landscape (e.g. 667x375, 800x360, 844x390) */
+@media (max-height: 480px) {
+  .safe-area-pad {
+    padding-top: max(0.4rem, env(safe-area-inset-top));
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+    padding-left: max(0.65rem, env(safe-area-inset-left));
+    padding-right: max(0.65rem, env(safe-area-inset-right));
+  }
+
+  .landscape-btn {
+    min-height: 42px !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  .landscape-icon-btn {
+    min-height: 42px !important;
+    min-width: 42px !important;
+  }
+
+  .landscape-compact-hide {
+    display: none !important;
+  }
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

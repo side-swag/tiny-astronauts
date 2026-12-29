@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CelestialBody } from '../data/types';
-import { getDisplayKidName, useAppStore } from '../store/useAppStore';
+import { useAppStore } from '../store/useAppStore';
 
-// Strongly prefer modern Neural / Natural / Enhanced / Siri-quality voices (used ONLY for custom kid name & missing-clip fallback)
+// Emergency TTS fallback voice preferences (used ONLY if an MP3 genuinely returns 404)
 const HIGH_QUALITY_KEYWORDS = [
   'natural',
   'neural',
@@ -70,34 +70,77 @@ const AVOID_VOICE_KEYWORDS = [
 ];
 
 let voiceListenerBound = false;
-let lastSpokenKey = '';
-let lastSpokenAt = 0;
-let activeSequenceToken = 0;
+let activePlayToken = 0;
 
-// Shared HTMLAudioElement for ElevenLabs studio MP3 clips
-let sharedAudio: HTMLAudioElement | null = null;
-const missingClips = new Set<string>();
+// Active playback handles — strictly ONE sound plays at a time
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeBufferSource: AudioBufferSourceNode | null = null;
+let narrationCtx: AudioContext | null = null;
 
-function getSharedAudio(): HTMLAudioElement | null {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
-  if (!sharedAudio) {
-    sharedAudio = new Audio();
-    sharedAudio.preload = 'auto';
+// Clean in-memory caches (never poisoned by AbortError or byte-range races!)
+const audioDataCache = new Map<string, { blobUrl: string; arrayBuffer: ArrayBuffer }>();
+const notFoundClips = new Set<string>();
+
+function getNarrationCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!narrationCtx) {
+    narrationCtx = new AudioCtx();
   }
-  return sharedAudio;
+  if (narrationCtx.state === 'suspended') {
+    narrationCtx.resume().catch(() => {
+      // Ignore autoplay block until next gesture
+    });
+  }
+  return narrationCtx;
 }
 
-function stopSharedAudio(): void {
-  if (!sharedAudio) return;
-  try {
-    sharedAudio.pause();
-    sharedAudio.currentTime = 0;
-    sharedAudio.onended = null;
-    sharedAudio.onerror = null;
-    sharedAudio.onplay = null;
-  } catch {
-    // Ignore pause errors on unstarted elements
+/** Call inside user tap handlers to keep Web Audio unlocked for post-travel greetings */
+export function unlockNarratorAudio(): void {
+  getNarrationCtx();
+}
+
+function stopAllPlayback(): void {
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.onplay = null;
+      activeAudioEl.onended = null;
+      activeAudioEl.onerror = null;
+      activeAudioEl.pause();
+      activeAudioEl.currentTime = 0;
+    } catch {
+      // Ignore pause errors
+    }
+    activeAudioEl = null;
   }
+
+  if (activeBufferSource) {
+    try {
+      activeBufferSource.onended = null;
+      activeBufferSource.stop();
+      activeBufferSource.disconnect();
+    } catch {
+      // Ignore if already stopped
+    }
+    activeBufferSource = null;
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore synth errors
+    }
+  }
+}
+
+export function cancelNarration(): void {
+  activePlayToken++;
+  stopAllPlayback();
 }
 
 function scoreVoice(voice: SpeechSynthesisVoice): number {
@@ -194,27 +237,45 @@ function pickBestHumanVoice(): SpeechSynthesisVoice | null {
   return best;
 }
 
-export function cancelNarration(): void {
-  activeSequenceToken++;
-  lastSpokenKey = '';
-  lastSpokenAt = 0;
-  stopSharedAudio();
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore synth errors on restricted browsers
-  }
-}
+/** Fetches the full MP3 cleanly once (avoids Chromium byte-range abort bugs) */
+async function loadClipData(
+  clipPath: string
+): Promise<{ blobUrl: string; arrayBuffer: ArrayBuffer } | null> {
+  if (notFoundClips.has(clipPath)) return null;
+  const cached = audioDataCache.get(clipPath);
+  if (cached) return cached;
 
-interface ClipQueueItem {
-  clipPath?: string;
-  fallbackText: string;
-  /** Optional playback rate for studio MP3 (preserves pitch!) */
-  playbackRate?: number;
-  /** Force browser TTS (used ONLY for the personalized kid name!) */
-  ttsOnly?: boolean;
-  ttsRate?: number;
+  try {
+    const res = await fetch(clipPath);
+    if (!res.ok) {
+      // Only mark missing on real 404/410 responses
+      if (res.status === 404 || res.status === 410) {
+        notFoundClips.add(clipPath);
+      }
+      return null;
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    // Guard against Vite SPA fallback returning index.html for a missing MP3!
+    if (contentType.includes('text/html')) {
+      notFoundClips.add(clipPath);
+      return null;
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer.byteLength < 256) {
+      notFoundClips.add(clipPath);
+      return null;
+    }
+
+    const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
+    const blobUrl = URL.createObjectURL(blob);
+    const entry = { blobUrl, arrayBuffer };
+    audioDataCache.set(clipPath, entry);
+    return entry;
+  } catch {
+    return null;
+  }
 }
 
 export function useNarrator() {
@@ -238,258 +299,184 @@ export function useNarrator() {
     setIsSpeaking(false);
   }, []);
 
-  const runTTS = useCallback(
-    (
-      text: string,
-      token: number,
-      rate = 0.94,
-      onDone?: () => void
-    ) => {
-      if (token !== activeSequenceToken || useAppStore.getState().isMuted) {
-        return;
-      }
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        onDone?.();
-        return;
+  const fallbackSpeak = useCallback((text: string, token: number, rate = 0.92) => {
+    if (token !== activePlayToken || useAppStore.getState().isMuted) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+    try {
+      stopAllPlayback();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = rate;
+      utterance.pitch = 1.02;
+      utterance.volume = 1;
+
+      const voice = pickBestHumanVoice();
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
       }
 
+      utterance.onstart = () => {
+        if (token === activePlayToken) setIsSpeaking(true);
+      };
+      utterance.onend = () => {
+        if (token === activePlayToken) setIsSpeaking(false);
+      };
+      utterance.onerror = () => {
+        if (token === activePlayToken) setIsSpeaking(false);
+      };
+
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  const playViaWebAudio = useCallback(
+    async (
+      arrayBuffer: ArrayBuffer,
+      playbackRate: number,
+      token: number
+    ): Promise<boolean> => {
+      const ctx = getNarrationCtx();
+      if (!ctx || token !== activePlayToken || useAppStore.getState().isMuted) {
+        return false;
+      }
       try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = rate;
-        utterance.pitch = 1.03;
-        utterance.volume = 1;
-
-        const voice = pickBestHumanVoice();
-        if (voice) {
-          utterance.voice = voice;
-          utterance.lang = voice.lang;
+        // Clone because decodeAudioData detaches the passed buffer
+        const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+        if (token !== activePlayToken || useAppStore.getState().isMuted) {
+          return false;
         }
-
-        let finished = false;
-        let watchdog = 0;
-        const finish = () => {
-          if (finished) return;
-          finished = true;
-          window.clearTimeout(watchdog);
-          if (token === activeSequenceToken) {
+        const source = ctx.createBufferSource();
+        source.buffer = decoded;
+        source.playbackRate.value = playbackRate;
+        source.connect(ctx.destination);
+        activeBufferSource = source;
+        setIsSpeaking(true);
+        source.onended = () => {
+          if (activeBufferSource === source) {
+            activeBufferSource = null;
+          }
+          if (token === activePlayToken) {
             setIsSpeaking(false);
-            onDone?.();
           }
         };
-
-        // Safety watchdog: if a browser drops utterance.onend, advance cleanly to the ElevenLabs clip anyway!
-        const estMs = Math.max(1600, Math.min(4500, text.length * 140 + 900));
-        watchdog = window.setTimeout(finish, estMs);
-
-        utterance.onstart = () => {
-          if (token === activeSequenceToken) setIsSpeaking(true);
-        };
-        utterance.onend = finish;
-        utterance.onerror = finish;
-
-        window.speechSynthesis.speak(utterance);
+        source.start(0);
+        return true;
       } catch {
-        onDone?.();
+        return false;
       }
     },
     []
   );
 
-  const playSequence = useCallback(
-    (items: ClipQueueItem[], dedupeKey: string) => {
+  const playClip = useCallback(
+    async (clipPath: string, fallbackText: string, playbackRate = 1.0) => {
       if (useAppStore.getState().isMuted) return;
 
-      const now = performance.now();
-      if (dedupeKey === lastSpokenKey && now - lastSpokenAt < 1800) return;
-
       cancelNarration();
-      lastSpokenKey = dedupeKey;
-      lastSpokenAt = now;
-      const token = activeSequenceToken;
+      const token = activePlayToken;
 
-      const playStep = (index: number) => {
-        if (token !== activeSequenceToken || useAppStore.getState().isMuted) {
-          return;
-        }
-        if (index >= items.length) {
-          setIsSpeaking(false);
-          return;
-        }
+      const data = await loadClipData(clipPath);
+      if (token !== activePlayToken || useAppStore.getState().isMuted) return;
 
-        const item = items[index];
-        const next = () => playStep(index + 1);
+      if (!data) {
+        fallbackSpeak(fallbackText, token, playbackRate < 0.9 ? 0.84 : 0.92);
+        return;
+      }
 
-        // Personalized kid name uses browser TTS only
-        if (item.ttsOnly || !item.clipPath || missingClips.has(item.clipPath)) {
-          runTTS(item.fallbackText, token, item.ttsRate ?? 0.94, next);
-          return;
-        }
+      // Primary: fresh HTMLAudioElement from full cached Blob URL (zero range aborts + preservesPitch!)
+      const audio = new Audio(data.blobUrl);
+      audio.volume = 1;
+      audio.muted = false;
+      audio.playbackRate = playbackRate;
+      const audioWithPitch = audio as HTMLAudioElement & {
+        preservesPitch?: boolean;
+        webkitPreservesPitch?: boolean;
+      };
+      audioWithPitch.preservesPitch = true;
+      audioWithPitch.webkitPreservesPitch = true;
 
-        const audio = getSharedAudio();
-        if (!audio) {
-          runTTS(item.fallbackText, token, item.ttsRate ?? 0.94, next);
-          return;
-        }
+      activeAudioEl = audio;
 
-        stopSharedAudio();
-        audio.src = item.clipPath;
-        audio.playbackRate = item.playbackRate ?? 1.0;
-        // Preserve natural human pitch when slowing down fun facts
-        const audioWithPitch = audio as HTMLAudioElement & {
-          preservesPitch?: boolean;
-          webkitPreservesPitch?: boolean;
-        };
-        audioWithPitch.preservesPitch = true;
-        audioWithPitch.webkitPreservesPitch = true;
-
-        audio.onplay = () => {
-          if (token === activeSequenceToken) setIsSpeaking(true);
-        };
-        audio.onended = () => {
-          if (token === activeSequenceToken) {
-            next();
-          }
-        };
-        // Only mark clip missing on actual media load error (404/decode), NOT AbortError from navigation!
-        audio.onerror = () => {
-          if (token !== activeSequenceToken) return;
-          if (item.clipPath) missingClips.add(item.clipPath);
-          runTTS(item.fallbackText, token, item.ttsRate ?? 0.94, next);
-        };
-
-        const playPromise = audio.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch((err: DOMException | Error) => {
-            if (token !== activeSequenceToken) return;
-            // AbortError happens when cancelling/switching clips quickly — do NOT blacklist the MP3!
-            if (err?.name === 'AbortError') return;
-            // NotAllowedError happens before user gesture — fallback just this once without blacklisting!
-            if (err?.name === 'NotAllowedError') {
-              runTTS(item.fallbackText, token, item.ttsRate ?? 0.94, next);
-              return;
-            }
-            if (item.clipPath) missingClips.add(item.clipPath);
-            runTTS(item.fallbackText, token, item.ttsRate ?? 0.94, next);
-          });
+      audio.onplay = () => {
+        if (token === activePlayToken) setIsSpeaking(true);
+      };
+      audio.onended = () => {
+        if (activeAudioEl === audio) activeAudioEl = null;
+        if (token === activePlayToken) setIsSpeaking(false);
+      };
+      audio.onerror = async () => {
+        if (token !== activePlayToken) return;
+        if (activeAudioEl === audio) activeAudioEl = null;
+        const ok = await playViaWebAudio(data.arrayBuffer, playbackRate, token);
+        if (!ok && token === activePlayToken) {
+          fallbackSpeak(fallbackText, token, playbackRate < 0.9 ? 0.84 : 0.92);
         }
       };
 
-      playStep(0);
+      try {
+        await audio.play();
+      } catch (err) {
+        if (token !== activePlayToken) return;
+        if ((err as Error)?.name === 'AbortError') return;
+        if (activeAudioEl === audio) activeAudioEl = null;
+        // Autoplay fallback: play the SAME ElevenLabs MP3 via unlocked Web Audio API (no robotic TTS!)
+        const ok = await playViaWebAudio(data.arrayBuffer, playbackRate, token);
+        if (!ok && token === activePlayToken) {
+          fallbackSpeak(fallbackText, token, playbackRate < 0.9 ? 0.84 : 0.92);
+        }
+      }
     },
-    [runTTS]
+    [fallbackSpeak, playViaWebAudio]
   );
 
   const speak = useCallback(
-    (text: string, dedupeKey?: string) => {
-      playSequence(
-        [{ fallbackText: text, ttsOnly: true }],
-        dedupeKey ?? text
-      );
+    (text: string) => {
+      if (useAppStore.getState().isMuted) return;
+      cancelNarration();
+      fallbackSpeak(text, activePlayToken, 0.94);
     },
-    [playSequence]
+    [fallbackSpeak]
   );
 
-  /**
-   * Hybrid Greeting:
-   * - Speaks ONLY the custom kid name (if entered) with browser TTS
-   * - Plays ElevenLabs studio MP3 for the entire planet greeting (+ trophy clip if newly unlocked!)
-   */
+  // Pure ElevenLabs greeting — zero overlap, zero "Hi {name}!"
   const speakGreeting = useCallback(
-    (body: CelestialBody, isNewTrophy = false) => {
-      const rawName = useAppStore.getState().kidName.trim();
+    (body: CelestialBody, _isNewTrophy = false) => {
       const friendlyIntro = body.greetingLine.replace(
         /^I am /,
         'Welcome! This is '
       );
-
-      const queue: ClipQueueItem[] = [];
-      if (rawName.length > 0) {
-        queue.push({
-          fallbackText: `Hi ${rawName}!`,
-          ttsOnly: true,
-          ttsRate: 0.96,
-        });
-      }
-      queue.push({
-        clipPath: `/audio/greetings/${body.id}.mp3`,
-        fallbackText: friendlyIntro,
-        playbackRate: 0.98,
-      });
-      if (isNewTrophy) {
-        queue.push({
-          clipPath: '/audio/common/trophy-earned.mp3',
-          fallbackText: 'Yay! You earned a brand new space trophy!',
-          playbackRate: 0.98,
-        });
-      }
-
-      playSequence(queue, `greet:${body.id}`);
+      void playClip(`/audio/greetings/${body.id}.mp3`, friendlyIntro, 0.98);
     },
-    [playSequence]
+    [playClip]
   );
 
-  /**
-   * Fun Fact with slower toddler-friendly tempo (0.85x with preserved natural pitch!)
-   */
+  // Pure ElevenLabs fact at slower toddler tempo (0.86x with natural pitch preserved!)
   const speakFact = useCallback(
     (body: CelestialBody) => {
-      playSequence(
-        [
-          {
-            clipPath: '/audio/common/fact-intro.mp3',
-            fallbackText: "Ooh, here's a fun fact!",
-            playbackRate: 0.96,
-          },
-          {
-            clipPath: `/audio/facts/${body.id}.mp3`,
-            fallbackText: body.funFact,
-            playbackRate: 0.85,
-            ttsRate: 0.82,
-          },
-        ],
-        `fact:${body.id}:${Math.floor(performance.now() / 1200)}`
-      );
+      void playClip(`/audio/facts/${body.id}.mp3?v=2`, body.funFact, 0.86);
     },
-    [playSequence]
+    [playClip]
   );
 
+  // Quiet travel (rocket whoosh + star/rock SFX only — no conflicting voice!)
   const speakTravel = useCallback(
-    (body: CelestialBody, isLongTrip = false) => {
-      const line = isLongTrip
-        ? `Here we go! Flying all the way to ${body.name}!`
-        : `Off we go to ${body.name}!`;
-      playSequence(
-        [
-          {
-            clipPath: `/audio/travel/${body.id}.mp3`,
-            fallbackText: line,
-            playbackRate: 0.98,
-          },
-        ],
-        `travel:${body.id}`
-      );
+    (_body: CelestialBody, _isLongTrip = false) => {
+      cancelNarration();
     },
-    [playSequence]
+    []
   );
 
+  // Pure ElevenLabs welcome clip
   const playWelcome = useCallback(() => {
-    const rawName = useAppStore.getState().kidName.trim();
-    const queue: ClipQueueItem[] = [];
-    if (rawName.length > 0) {
-      queue.push({
-        fallbackText: `Hi ${rawName}!`,
-        ttsOnly: true,
-        ttsRate: 0.96,
-      });
-    }
-    queue.push({
-      clipPath: '/audio/common/welcome.mp3',
-      fallbackText: `Blast off, ${getDisplayKidName(rawName)}! Pick a planet to visit!`,
-      playbackRate: 0.98,
-    });
-    playSequence(queue, 'common:welcome');
-  }, [playSequence]);
+    void playClip(
+      '/audio/common/welcome.mp3',
+      'Blast off, little astronaut! Pick a planet to visit!',
+      0.98
+    );
+  }, [playClip]);
 
   return {
     speak,

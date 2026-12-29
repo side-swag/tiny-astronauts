@@ -62,7 +62,7 @@ export function ThemeSwitcher(_props: ThemeSwitcherProps) {
         aria-expanded={isOpen}
         aria-label="Change planet look"
         title="Change planet look"
-        className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:min-w-[56px] ${
+        className={`landscape-icon-btn flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:min-w-[56px] ${
           isOpen
             ? `${cfg.ui.chipActiveBg} ${cfg.ui.chipActiveText} border-white/80 ${cfg.ui.pillGlow}`
             : `${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`
@@ -80,7 +80,7 @@ export function ThemeSwitcher(_props: ThemeSwitcherProps) {
             transition={{ type: 'spring', stiffness: 420, damping: 28 }}
             role="menu"
             aria-label="Pick a space look"
-            className={`fixed right-3 top-[72px] z-50 flex max-w-[calc(100vw-24px)] items-center justify-center gap-2 rounded-3xl border p-2 backdrop-blur-xl sm:right-5 sm:top-[84px] sm:gap-2.5 sm:p-2.5 ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.panelShadow}`}
+            className={`fixed right-3 top-[72px] z-50 flex max-w-[calc(100vw-24px)] items-center justify-center gap-2 rounded-3xl border p-2 backdrop-blur-xl sm:right-5 sm:top-[84px] sm:gap-2.5 sm:p-2.5 [@media(max-height:480px)]:top-[54px] ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.panelShadow}`}
           >
             {THEME_ORDER.map((id) => {
               const option = THEME_CONFIG[id];

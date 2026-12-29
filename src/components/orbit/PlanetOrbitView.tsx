@@ -30,6 +30,7 @@ import { AudioController } from '../common/AudioController';
 import { ParentGateButton } from '../common/ParentGate';
 import { PlanetOrb2D } from '../common/PlanetOrb2D';
 import { PlanetMesh } from './PlanetMesh';
+import { GalaxySwirlScene } from './GalaxySwirlScene';
 import { KidSpaceship } from './KidSpaceship';
 import { MoonBubblesHUD } from './MoonBubblesHUD';
 import { useNarrator } from '../../hooks/useNarrator';
@@ -106,12 +107,14 @@ interface ZoomCommand {
 function ResponsiveCameraRig({
   planetRadius,
   hasRings,
+  isGalaxy,
   recenterVersion,
   zoomCommand,
   controlsRef,
 }: {
   planetRadius: number;
   hasRings: boolean;
+  isGalaxy: boolean;
   recenterVersion: number;
   zoomCommand: ZoomCommand | null;
   controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
@@ -124,25 +127,33 @@ function ResponsiveCameraRig({
   useEffect(() => {
     const aspect = Math.max(0.35, size.width / Math.max(1, size.height));
     const isPortrait = aspect < 0.92;
+    const isShortLandscape = !isPortrait && size.height <= 480;
     const fovRad = ((camera as THREE.PerspectiveCamera).fov * Math.PI) / 180;
     const halfV = Math.tan(fovRad / 2);
     const halfH = halfV * aspect;
 
-    const halfSpan = hasRings ? planetRadius * 2.1 : planetRadius * 1.15;
-    const marginH = isPortrait ? 1.24 : 1.38;
-    const marginV = isPortrait ? 1.85 : 1.32;
+    const halfSpan = isGalaxy
+      ? 4.4
+      : hasRings
+        ? planetRadius * 2.1
+        : planetRadius * 1.15;
+    const marginH = isPortrait ? 1.24 : isShortLandscape ? 1.55 : 1.38;
+    const marginV = isPortrait ? 1.85 : isShortLandscape ? 1.48 : 1.32;
 
     const distH = (halfSpan * marginH) / halfH;
     const distV = (halfSpan * marginV) / halfV;
-    const idealZ = Math.max(isPortrait ? 10.5 : 8.2, distH, distV);
+    const idealZ = Math.max(isPortrait ? 10.5 : isGalaxy ? 10.0 : 8.2, distH, distV);
 
     // Safe zoom bounds: close enough to admire details without clipping inside, far enough to keep planet prominent
-    const minDist = Math.max(planetRadius * (hasRings ? 2.4 : 1.75), idealZ * 0.56);
+    const minDist = Math.max(
+      isGalaxy ? 4.8 : planetRadius * (hasRings ? 2.4 : 1.75),
+      idealZ * 0.56
+    );
     const maxDist = Math.max(idealZ * 1.48, planetRadius * 6.5);
     boundsRef.current = { minDist, maxDist };
     targetDistRef.current = null;
 
-    camera.position.set(0, isPortrait ? 0.15 : 0.3, idealZ);
+    camera.position.set(0, isPortrait ? 0.15 : isGalaxy ? 1.6 : 0.3, idealZ);
     camera.lookAt(0, isPortrait ? -0.15 : 0, 0);
     camera.updateProjectionMatrix();
 
@@ -152,7 +163,7 @@ function ResponsiveCameraRig({
       controlsRef.current.maxDistance = maxDist;
       controlsRef.current.update();
     }
-  }, [camera, size.width, size.height, planetRadius, hasRings, recenterVersion, controlsRef]);
+  }, [camera, size.width, size.height, planetRadius, hasRings, isGalaxy, recenterVersion, controlsRef]);
 
   // Let manual pinch/wheel zoom immediately override any in-flight button zoom animation
   useEffect(() => {
@@ -271,6 +282,9 @@ export function PlanetOrbitView() {
     setShowTapHint(true);
     setBoopCount(0);
     setBoopPopups([]);
+    if (body.category === 'galaxy') {
+      setIsTextureLoading(false);
+    }
     comboRef.current = 0;
     lastBoopAtRef.current = 0;
 
@@ -372,9 +386,10 @@ export function PlanetOrbitView() {
     if (factTimerRef.current !== null) {
       window.clearTimeout(factTimerRef.current);
     }
+    // Generous read-along duration for the richer multi-sentence facts
     factTimerRef.current = window.setTimeout(() => {
       setShowFactBubble(false);
-    }, 4500);
+    }, 10500);
   };
 
   const handleBackToMap = () => {
@@ -460,6 +475,7 @@ export function PlanetOrbitView() {
               <ResponsiveCameraRig
                 planetRadius={body.visualRadius}
                 hasRings={Boolean(body.ringColor)}
+                isGalaxy={body.category === 'galaxy'}
                 recenterVersion={recenterVersion}
                 zoomCommand={zoomCommand}
                 controlsRef={controlsRef}
@@ -467,12 +483,20 @@ export function PlanetOrbitView() {
 
               <SpaceStars theme={theme} />
 
-              <PlanetMesh
-                body={body}
-                theme={theme}
-                onBoop={handleBoop}
-                onLoadingChange={setIsTextureLoading}
-              />
+              {body.category === 'galaxy' ? (
+                <GalaxySwirlScene
+                  body={body}
+                  theme={theme}
+                  onBoop={handleBoop}
+                />
+              ) : (
+                <PlanetMesh
+                  body={body}
+                  theme={theme}
+                  onBoop={handleBoop}
+                  onLoadingChange={setIsTextureLoading}
+                />
+              )}
 
               <KidSpaceship
                 theme={theme}
@@ -509,7 +533,7 @@ export function PlanetOrbitView() {
                 type="button"
                 onClick={handleBackToMap}
                 aria-label="Back to solar system map"
-                className={`flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-base font-extrabold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:px-5 ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
+                className={`landscape-btn flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-base font-extrabold backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:px-5 ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
               >
                 <ArrowLeft className="h-5 w-5" strokeWidth={2.8} />
                 <span className="hidden sm:inline">Map</span>
@@ -517,7 +541,7 @@ export function PlanetOrbitView() {
 
               {/* Current Planet Name Badge + Subtle Non-Clickable Visit Trophy Stamp */}
               <div
-                className={`pointer-events-none flex min-h-[48px] min-w-0 items-center gap-1.5 rounded-full border px-3.5 backdrop-blur-md sm:min-h-[56px] sm:gap-2 sm:px-5 ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.panelShadow}`}
+                className={`landscape-btn pointer-events-none flex min-h-[48px] min-w-0 items-center gap-1.5 rounded-full border px-3.5 backdrop-blur-md sm:min-h-[56px] sm:gap-2 sm:px-5 ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.panelShadow}`}
               >
                 <span className="shrink-0 text-lg sm:text-xl" aria-hidden="true">
                   {body.badgeEmoji}
@@ -609,14 +633,17 @@ export function PlanetOrbitView() {
 
             <AnimatePresence>
               {showFactBubble && (
-                <motion.div
-                  initial={{ scale: 0.85, y: 12, opacity: 0 }}
+                <motion.button
+                  type="button"
+                  onClick={() => setShowFactBubble(false)}
+                  initial={{ scale: 0.88, y: 10, opacity: 0 }}
                   animate={{ scale: 1, y: 0, opacity: 1 }}
-                  exit={{ scale: 0.9, y: 8, opacity: 0 }}
-                  className={`max-w-sm rounded-3xl border px-4 py-2.5 text-center text-base font-extrabold text-white backdrop-blur-md sm:max-w-md sm:px-5 sm:py-3 sm:text-xl ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.panelShadow}`}
+                  exit={{ scale: 0.92, y: 6, opacity: 0 }}
+                  aria-label="Tap to close fun fact"
+                  className={`pointer-events-auto max-w-sm rounded-3xl border px-5 py-3.5 text-center text-base font-bold leading-snug text-white backdrop-blur-xl sm:max-w-xl sm:px-6 sm:py-4 sm:text-xl [@media(max-height:480px)]:max-w-lg [@media(max-height:480px)]:px-4 [@media(max-height:480px)]:py-2 [@media(max-height:480px)]:text-sm ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.panelShadow}`}
                 >
                   “{body.funFact}”
-                </motion.div>
+                </motion.button>
               )}
             </AnimatePresence>
           </div>
@@ -675,7 +702,7 @@ export function PlanetOrbitView() {
               type="button"
               onClick={handleFact}
               whileTap={{ scale: 0.93 }}
-              className={`flex min-h-[54px] shrink-0 items-center gap-2 rounded-full px-5 text-base font-extrabold sm:min-h-[60px] sm:gap-2.5 sm:px-6 sm:text-lg ${cfg.ui.primaryBtn}`}
+              className={`landscape-btn flex min-h-[54px] shrink-0 items-center gap-2 rounded-full px-5 text-base font-extrabold sm:min-h-[60px] sm:gap-2.5 sm:px-6 sm:text-lg ${cfg.ui.primaryBtn}`}
             >
               <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.6} />
               <span>Fact!</span>
@@ -707,7 +734,7 @@ export function PlanetOrbitView() {
               onClick={handleNextPlanet}
               whileTap={{ scale: 0.93 }}
               aria-label={`Next planet: ${nextBody.name}`}
-              className={`flex min-h-[60px] items-center gap-2.5 rounded-full border pl-5 pr-3 text-lg font-extrabold backdrop-blur-md ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
+              className={`landscape-btn flex min-h-[60px] items-center gap-2.5 rounded-full border pl-5 pr-3 text-lg font-extrabold backdrop-blur-md [@media(max-height:480px)]:text-base ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
             >
               <span>Next: {nextBody.name}</span>
               <PlanetOrb2D body={nextBody} theme={theme} size={34} />

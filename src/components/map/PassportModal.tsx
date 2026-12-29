@@ -4,6 +4,7 @@ import {
   ALL_PASSPORT_IDS,
   CELESTIAL_BODIES,
   DWARF_PLANET_IDS,
+  GALAXY_IDS,
   MAIN_TOUR_IDS,
 } from '../../data/celestialBodies';
 import { THEME_CONFIG } from '../../data/themes';
@@ -197,6 +198,12 @@ export function PassportModal() {
               <StickerSection
                 title="🪐 Dwarf Planets"
                 ids={DWARF_PLANET_IDS}
+                visitedIds={visitedIds}
+                onVisit={handleVisit}
+              />
+              <StickerSection
+                title="🌌 Giant Galaxies"
+                ids={GALAXY_IDS}
                 visitedIds={visitedIds}
                 onVisit={handleVisit}
               />

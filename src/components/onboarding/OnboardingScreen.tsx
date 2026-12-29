@@ -37,9 +37,8 @@ export function OnboardingScreen() {
   const handleLaunch = () => {
     unlockAudio();
     playSuccess();
+    playWelcome();
     startTourFromOnboarding(nameInput, selectedAge);
-    // Wait one tick so the saved kidName is written to the store before playing "Hi {name}!" + welcome.mp3
-    window.setTimeout(() => playWelcome(), 40);
   };
 
   return (
@@ -65,8 +64,8 @@ export function OnboardingScreen() {
       </header>
 
       {/* Main Landscape-Friendly Hero + Form */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center py-2">
-        <div className="grid w-full grid-cols-1 items-center gap-5 md:grid-cols-12 md:gap-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center py-2 [@media(max-height:480px)]:py-0.5">
+        <div className="grid w-full grid-cols-1 items-center gap-5 md:grid-cols-12 md:gap-8 [@media(max-height:480px)]:gap-4">
           {/* Left: Playful Solar System Mascot Showcase */}
           <motion.div
             initial={{ opacity: 0, x: -24 }}
@@ -74,8 +73,8 @@ export function OnboardingScreen() {
             transition={{ type: 'spring', stiffness: 260, damping: 24 }}
             className="hidden flex-col items-center justify-center md:col-span-5 md:flex"
           >
-            <div className="relative flex h-64 w-64 items-center justify-center">
-              <div className="animate-gentle-float">
+            <div className="relative flex h-64 w-64 items-center justify-center [@media(max-height:480px)]:h-40 [@media(max-height:480px)]:w-40">
+              <div className="animate-gentle-float [@media(max-height:480px)]:scale-75">
                 <PlanetOrb2D
                   body={CELESTIAL_BODIES.saturn}
                   theme={theme}
@@ -120,7 +119,7 @@ export function OnboardingScreen() {
             initial={{ opacity: 0, y: 20, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-            className={`border p-5 sm:p-7 md:col-span-7 ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.cardRadius} ${cfg.ui.panelShadow} backdrop-blur-lg`}
+            className={`border p-5 sm:p-7 md:col-span-7 [@media(max-height:480px)]:p-3.5 ${cfg.ui.panelBg} ${cfg.ui.panelBorder} ${cfg.ui.cardRadius} ${cfg.ui.panelShadow} backdrop-blur-lg`}
           >
             <div className="mb-4 text-center md:hidden">
               <div className="mx-auto mb-1 flex justify-center">
@@ -134,7 +133,7 @@ export function OnboardingScreen() {
             </div>
 
             {/* Space Avatar Quick-Tap Builder + Name Row */}
-            <div className="mb-5 flex items-center gap-3.5">
+            <div className="mb-5 flex items-center gap-3.5 [@media(max-height:480px)]:mb-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -143,9 +142,9 @@ export function OnboardingScreen() {
                   setAvatarBuilderOpen(true);
                 }}
                 aria-label="Customize your space avatar"
-                className="group relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-3xl border-2 border-white/25 bg-white/10 shadow-lg transition hover:scale-105 active:scale-95"
+                className="group relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-3xl border-2 border-white/25 bg-white/10 shadow-lg transition hover:scale-105 active:scale-95 [@media(max-height:480px)]:h-16 [@media(max-height:480px)]:w-16"
               >
-                <SpaceAvatar avatar={avatar} size={76} />
+                <SpaceAvatar avatar={avatar} size={76} className="[@media(max-height:480px)]:h-12 [@media(max-height:480px)]:w-12" />
                 <span
                   className={`absolute -bottom-2 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold shadow ${cfg.ui.chipActiveBg} ${cfg.ui.chipActiveText}`}
                 >
@@ -186,7 +185,7 @@ export function OnboardingScreen() {
             <div
               role="radiogroup"
               aria-label="Age group"
-              className="mb-6 grid grid-cols-4 gap-2.5 sm:gap-3"
+              className="mb-6 grid grid-cols-4 gap-2.5 sm:gap-3 [@media(max-height:480px)]:mb-3 [@media(max-height:480px)]:gap-2"
             >
               {AGE_GROUPS.map((age) => {
                 const active = selectedAge === age.value;
@@ -201,7 +200,7 @@ export function OnboardingScreen() {
                       playClick();
                       setSelectedAge(age.value);
                     }}
-                    className={`flex min-h-[64px] flex-col items-center justify-center rounded-2xl px-2 py-2 text-center transition-transform active:scale-95 ${
+                    className={`flex min-h-[64px] flex-col items-center justify-center rounded-2xl px-2 py-2 text-center transition-transform active:scale-95 [@media(max-height:480px)]:min-h-[46px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:py-1 ${
                       active
                         ? `${cfg.ui.chipActiveBg} ${cfg.ui.chipActiveText} ${cfg.ui.pillGlow} scale-[1.03] ring-2 ${cfg.ui.accentRing}`
                         : `${cfg.ui.chipBg} ${cfg.ui.chipText} border border-white/15`
@@ -224,7 +223,7 @@ export function OnboardingScreen() {
               onClick={handleLaunch}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
-              className={`flex min-h-[68px] w-full animate-soft-pulse items-center justify-center gap-3 rounded-3xl px-6 text-2xl font-extrabold tracking-wide ${cfg.ui.primaryBtn}`}
+              className={`flex min-h-[68px] w-full animate-soft-pulse items-center justify-center gap-3 rounded-3xl px-6 text-2xl font-extrabold tracking-wide [@media(max-height:480px)]:min-h-[48px] [@media(max-height:480px)]:text-lg ${cfg.ui.primaryBtn}`}
             >
               <Rocket className="h-7 w-7" strokeWidth={2.6} />
               <span>LET&apos;S FLY!</span>
@@ -234,7 +233,7 @@ export function OnboardingScreen() {
       </main>
 
       {/* Bottom tiny safe hint */}
-      <footer className="flex justify-center pb-1">
+      <footer className="landscape-compact-hide flex justify-center pb-1">
         <span className="text-xs font-semibold text-white/55">
           Tap-friendly • Landscape ready • Works offline
         </span>

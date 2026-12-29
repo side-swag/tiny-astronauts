@@ -35,7 +35,7 @@ export function ParentGateButton() {
       }}
       aria-label="Open settings"
       title="Settings"
-      className={`relative flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:min-w-[56px] ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
+      className={`landscape-icon-btn relative flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 sm:min-h-[56px] sm:min-w-[56px] ${cfg.ui.secondaryBtn} ${cfg.ui.panelBorder}`}
     >
       <Settings className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.5} />
     </button>
@@ -86,7 +86,7 @@ export function ParentGateModal() {
 
   const handleTestVoice = () => {
     const name = getDisplayKidName(kidName);
-    speak(`Hi ${name}! Ready to blast off into space together?`, `test:${Date.now()}`);
+    speak(`Hi ${name}! Ready to blast off into space together?`);
   };
 
   return (
