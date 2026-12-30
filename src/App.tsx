@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { THEME_CONFIG } from './data/themes';
 import { useAppStore } from './store/useAppStore';
 import { StarfieldBackdrop } from './components/common/StarfieldBackdrop';
@@ -47,6 +48,9 @@ export function App() {
         {/* Global Parent Gate & Space Avatar Builder modals accessible from any screen */}
         <ParentGateModal />
         <AvatarBuilderModal />
+
+        {/* Vercel Speed Insights */}
+        <SpeedInsights />
       </div>
     </MotionConfig>
   );
